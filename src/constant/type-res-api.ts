@@ -1,4 +1,3 @@
-
 // src/constant/type-res-api.ts
 
 export interface RegisterFormValues {
@@ -38,7 +37,9 @@ export interface Response<T> {
 export interface ChangePasswordPayload {
   oldPassword: string;
   newPassword: string;
+  confirmPassword: string; // <- thêm dòng này
 }
+
 export interface ConfirmPasswordPayload {
   email: string;
   otpCode: string;
@@ -50,7 +51,6 @@ export interface ForgetPasswordPayload {
 }
 
 export interface UpdateProfilePayload {
-  id: string; // 👈 thêm dòng này
   userName: string;
   email: string;
   phone: string;
@@ -58,16 +58,16 @@ export interface UpdateProfilePayload {
   city: string;
   district: string;
   address: string;
-  gender?: string;
-  dateOfBirth?: string;
+  gender: "Male" | "Female" | "Other";
+  dateOfBirth: string; // dạng: dd/MM/yyyy
 }
+
 
 export interface Response<T> {
   success: boolean;
   message: string;
   data: T;
 }
-
 
 export type Review = {
   rating: number;
@@ -97,7 +97,6 @@ export interface Product {
 //reviews lấy số lượng
 //rating trung bình cộng
 //newPrice hiện thị giá mới nếu chưa có thì false
-
 
 export interface FlashSale {
   id: string;
@@ -171,16 +170,29 @@ export interface Order {
   status?: OrderStatus;
 }
 
-
-export interface ProfileFormValues {
-  userName: string;
+export interface UserProfileData {
+  id: number;
+  name: string;
+  address: string;
   email: string;
   phone: string;
-  address: string;
+  nameCompany?: string;
+  city?: string;
+  district?: string;
+  gender?: "Male" | "Female" | "Other";
+  dateOfBirth?: string; 
 }
 
-export interface PasswordFormValues {
-  currentPassword: string;
-  newPassword: string;
-  confirmPassword: string;
-}
+
+// export interface ProfileFormValues {
+//   userName: string;
+//   email: string;
+//   phone: string;
+//   address: string;
+// }
+
+// export interface PasswordFormValues {
+//   currentPassword: string;
+//   newPassword: string;
+//   confirmPassword: string;
+// }

@@ -25,7 +25,7 @@ const MainLayout: React.FC = () => {
       sx={{
         width: "100%",
         mt: { xs: 8, sm: 10, md: 6 },
-        minHeight: { xs: "50vh", sm: "10vh", md: "60vh" },
+        minHeight: { xs: "50vh", sm: "10vh", md: "25vh" },
       }}
     >
       {/* 👉 Sidebar */}

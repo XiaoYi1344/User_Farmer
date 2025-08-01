@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Container,
-  Divider,
   Grid,
   List,
   ListItemButton,
@@ -15,6 +14,7 @@ import {
   Breadcrumbs,
   Link as MuiLink,
   Stack,
+  MenuItem,
 } from "@mui/material";
 import { useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,143 +23,190 @@ import {
   getUserById,
   putUpdateProfile,
   postChangePassword,
-} from "@/services/userService";
-import { useForm, Controller, useFormState } from "react-hook-form";
-import { PasswordFormValues, ProfileFormValues } from "@/constant/type-res-api";
+} from "@/services/axiosInstance";
+import { useForm, Controller } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import { schemaUpdateProfile, schemaPasswordChange } from "@/utils/validator";
+import {
+  UpdateProfilePayload,
+  ChangePasswordPayload,
+  UserProfileData,
+} from "@/constant/type-res-api";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import dayjs from "dayjs";
 
-type FormValues = ProfileFormValues & PasswordFormValues;
+const genders = ["Male", "Female", "Other"];
 
 const Account = () => {
   const queryClient = useQueryClient();
   const userId = useMemo(() => Cookies.get("user_id"), []);
 
-  const cachedUser = queryClient.getQueryData(["user", userId]) as
-    | Awaited<ReturnType<typeof getUserById>>
-    | undefined;
-  const { control, handleSubmit, setValue, reset, watch } = useForm<FormValues>(
-    {
-      defaultValues: {
-        userName: "",
-        email: "",
-        phone: "",
-        address: "",
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      },
-    }
-  );
+  const profileForm = useForm<UpdateProfilePayload>({
+    resolver: yupResolver(schemaUpdateProfile),
+    mode: "onSubmit",
+    defaultValues: {
+      userName: "",
+      email: "",
+      phone: "",
+      nameCompany: "",
+      city: "",
+      district: "",
+      address: "",
+      gender: "Other",
+      dateOfBirth: "",
+    },
+  });
 
-  const { errors } = useFormState<FormValues>({ control });
+  const passwordForm = useForm<ChangePasswordPayload>({
+    resolver: yupResolver(schemaPasswordChange),
+    mode: "onSubmit",
+    defaultValues: {
+      oldPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading } = useQuery<UserProfileData>({
     queryKey: ["user", userId],
     queryFn: () => getUserById(userId!),
     enabled: !!userId,
-    staleTime: 1000 * 60 * 5,
-    ...(cachedUser ? { initialData: cachedUser } : {}),
+    staleTime: 5 * 60 * 1000,
   });
 
   useEffect(() => {
     if (data) {
-      setValue("userName", data.name || "");
-      setValue("email", data.email || "");
-      setValue("phone", data.phone || "");
-      setValue("address", data.address || "");
+      profileForm.reset({
+        userName: data.name || "",
+        email: data.email || "",
+        phone: data.phone || "",
+        address: data.address || "",
+        nameCompany: data.nameCompany || "",
+        city: data.city || "",
+        district: data.district || "",
+        gender: data.gender || "Other",
+        dateOfBirth: data.dateOfBirth
+          ? dayjs(data.dateOfBirth).format("DD/MM/YYYY")
+          : "",
+      });
     }
-  }, [data, setValue]);
+  }, [data, profileForm]);
 
-  const updateProfileMutation = useMutation({
+  const updateProfile = useMutation({
     mutationFn: putUpdateProfile,
     onSuccess: () => {
-      alert("✅ Cập nhật hồ sơ thành công!");
+      toast.success("✅ Hồ sơ đã được cập nhật!");
       queryClient.invalidateQueries({ queryKey: ["user", userId] });
     },
-    onError: () => {
-      alert("❌ Cập nhật thất bại.");
-    },
+    onError: () => toast.error("❌ Cập nhật hồ sơ thất bại."),
   });
 
-  const handleProfileSubmit = (values: ProfileFormValues) => {
-    if (!userId) return alert("Không tìm thấy ID người dùng.");
-    updateProfileMutation.mutate({
-      id: userId,
-      userName: values.userName,
-      email: values.email,
-      phone: values.phone,
-      nameCompany: "",
-      city: "",
-      district: "",
-      address: values.address,
-    });
+  const changePassword = useMutation({
+    mutationFn: postChangePassword,
+    onSuccess: () => {
+      toast.success("🔐 Mật khẩu đã được thay đổi!");
+      passwordForm.reset();
+    },
+    onError: () => toast.error("⚠️ Đổi mật khẩu thất bại."),
+  });
+
+  const handleProfileSubmit = (values: UpdateProfilePayload) => {
+    if (!userId) return toast.warning("Không tìm thấy ID người dùng.");
+    const formatted = {
+      ...values,
+      dateOfBirth: values.dateOfBirth
+        ? dayjs(values.dateOfBirth, "DD/MM/YYYY").format("YYYY-MM-DD")
+        : "",
+    };
+    updateProfile.mutate(formatted);
   };
 
-  const changePasswordMutation = useMutation({
-  mutationFn: postChangePassword,
-  onSuccess: () => {
-    alert("🔐 Đổi mật khẩu thành công!");
-    reset({
-      ...watch(),
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
-    });
-  },
-  onError: () => {
-    alert("⚠️ Đổi mật khẩu thất bại.");
-  },
-});
+  const handlePasswordSubmit = (values: ChangePasswordPayload) => {
+    changePassword.mutate(values);
+  };
 
-
-  const handleChangePassword = (values: PasswordFormValues) => {
-  if (values.newPassword !== values.confirmPassword) {
-    alert("❗ Mật khẩu xác nhận không khớp.");
-    return;
-  }
-
-  changePasswordMutation.mutate({
-    oldPassword: values.currentPassword,
-    newPassword: values.newPassword,
-  });
-};
-
-
-  const profileFields: {
-    name: keyof ProfileFormValues;
-    label: string;
-    type?: string;
-  }[] = [
-    { name: "userName", label: "Họ tên" },
-    { name: "email", label: "Email", type: "email" },
-    { name: "phone", label: "Số điện thoại" },
-    { name: "address", label: "Địa chỉ" },
-  ];
-
-  const passwordFields: {
-    name: keyof PasswordFormValues;
-    placeholder: string;
-  }[] = [
-    { name: "currentPassword", placeholder: "Mật khẩu hiện tại" },
-    { name: "newPassword", placeholder: "Mật khẩu mới" },
-    { name: "confirmPassword", placeholder: "Xác nhận mật khẩu mới" },
-  ];
-
-  if (isLoading) {
+  if (!userId) {
     return (
-      <Box py={10}>
-        <Container>
-          <Typography>Đang tải thông tin người dùng...</Typography>
-        </Container>
+      <Box py={10} textAlign="center">
+        <Typography variant="h6">
+          Vui lòng đăng nhập để xem thông tin tài khoản.
+        </Typography>
       </Box>
     );
   }
 
+  if (isLoading) {
+    return (
+      <Box py={10} textAlign="center">
+        <Typography variant="h6">Đang tải dữ liệu...</Typography>
+      </Box>
+    );
+  }
+
+  const fields: (keyof UpdateProfilePayload)[] = [
+    "userName",
+    "email",
+    "phone",
+    "address",
+    "nameCompany",
+    "city",
+    "district",
+    "gender",
+    "dateOfBirth",
+  ];
+
+  const getLabel = (key: keyof UpdateProfilePayload) => {
+    switch (key) {
+      case "userName":
+        return "Tên đăng nhập";
+      case "email":
+        return "Email";
+      case "phone":
+        return "Số điện thoại";
+      case "address":
+        return "Địa chỉ";
+      case "nameCompany":
+        return "Tên công ty";
+      case "city":
+        return "Thành phố";
+      case "district":
+        return "Quận/Huyện";
+      case "gender":
+        return "Giới tính";
+      case "dateOfBirth":
+        return "Ngày sinh (dd/MM/yyyy)";
+      default:
+        return key;
+    }
+  };
+
+  const passwordFields: (keyof ChangePasswordPayload)[] = [
+    "oldPassword",
+    "newPassword",
+    "confirmPassword",
+  ];
+
+  const getPasswordFieldLabel = (key: keyof ChangePasswordPayload) => {
+    switch (key) {
+      case "oldPassword":
+        return "Mật khẩu hiện tại";
+      case "newPassword":
+        return "Mật khẩu mới";
+      case "confirmPassword":
+        return "Xác nhận mật khẩu";
+      default:
+        return key;
+    }
+  };
+
   return (
-    <Box bgcolor="#fff" minHeight="100vh" py={10} pt={30}>
+    <Box bgcolor="#fff" py={5} pt={30}>
       <Container maxWidth="lg">
-        <Breadcrumbs aria-label="breadcrumb" sx={{ mb: 2 }}>
+        <ToastContainer />
+        <Breadcrumbs sx={{ mb: 3 }}>
           <MuiLink underline="hover" color="inherit" href="/">
-            Home
+            Trang chủ
           </MuiLink>
           <Typography color="text.primary">Tài khoản</Typography>
         </Breadcrumbs>
@@ -181,103 +228,115 @@ const Account = () => {
           </Grid>
 
           <Grid size={{ xs: 12, md: 9}}>
+            {/* Profile Form */}
             <Box
               component="form"
-              onSubmit={handleSubmit(handleProfileSubmit)}
+              onSubmit={profileForm.handleSubmit(handleProfileSubmit)}
               p={4}
               borderRadius={2}
-              boxShadow={1}
-              bgcolor="#fafafa"
+              boxShadow={2}
+              bgcolor="#fefefe"
+              mb={6}
             >
-              <Typography variant="h6" fontWeight={600} color="#ff8d2f" mb={3}>
+              <Typography variant="h6" fontWeight={700} color="#388e3c" mb={3}>
                 Cập nhật hồ sơ
               </Typography>
-
               <Grid container spacing={2}>
-                {profileFields.map(({ name, label, type = "text" }) => (
-                  <Grid size={{ xs: 12, md: 6}} key={name}>
+                {fields.map((key) => (
+                  <Grid size={{ xs: 12, md: 6}} key={key}>
                     <Controller
-                      name={name}
-                      control={control}
-                      rules={{ required: `${label} không được để trống` }}
+                      name={key}
+                      control={profileForm.control}
                       render={({ field }) => (
                         <TextField
                           {...field}
+                          label={getLabel(key)}
                           fullWidth
-                          label={label}
-                          type={type}
-                          error={!!errors[name]}
-                          helperText={errors[name]?.message?.toString()}
-                        />
+                          select={key === "gender"}
+                          variant="outlined"
+                          type={key === "dateOfBirth" ? "text" : undefined}
+                          error={!!profileForm.formState.errors[key]}
+                          helperText={
+                            profileForm.formState.errors[
+                              key
+                            ]?.message?.toString() || ""
+                          }
+                        >
+                          {key === "gender" &&
+                            genders.map((g) => (
+                              <MenuItem key={g} value={g}>
+                                {g}
+                              </MenuItem>
+                            ))}
+                        </TextField>
                       )}
                     />
                   </Grid>
                 ))}
               </Grid>
-
               <Box mt={3} display="flex" justifyContent="flex-end" gap={2}>
-                <Button variant="outlined">Hủy</Button>
+                <Button variant="outlined" onClick={() => profileForm.reset()}>
+                  Hủy
+                </Button>
                 <Button
                   type="submit"
                   variant="contained"
-                  disabled={updateProfileMutation.isPending}
-                  sx={{ backgroundColor: "#ff8d2f", color: "#fff" }}
+                  color="success"
+                  disabled={updateProfile.isPending}
                 >
-                  {updateProfileMutation.isPending
-                    ? "Đang lưu..."
-                    : "Lưu thay đổi"}
+                  {updateProfile.isPending ? "Đang lưu..." : "Lưu thay đổi"}
                 </Button>
               </Box>
+            </Box>
 
-              <Divider sx={{ my: 4 }} />
-
-              <Typography fontWeight={600} mb={2}>
+            {/* Password Form */}
+            <Box
+              component="form"
+              onSubmit={passwordForm.handleSubmit(handlePasswordSubmit)}
+              p={4}
+              borderRadius={2}
+              boxShadow={2}
+              bgcolor="#f9f9f9"
+            >
+              <Typography variant="h6" fontWeight={700} color="#d32f2f" mb={3}>
                 Đổi mật khẩu
               </Typography>
-
-              <Box component="form" onSubmit={handleSubmit(handleChangePassword)}>
-  <Stack spacing={2}>
-    {passwordFields.map(({ name, placeholder }) => (
-      <Controller
-        key={name}
-        name={name}
-        control={control}
-        rules={{
-          required: `${placeholder} không được để trống`,
-        }}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            fullWidth
-            placeholder={placeholder}
-            type="password"
-            error={!!errors[name]}
-            helperText={errors[name]?.message?.toString()}
-          />
-        )}
-      />
-    ))}
-  </Stack>
-
-  <Box mt={3} display="flex" justifyContent="flex-end">
-    <Button
-      type="submit"
-      variant="contained"
-      sx={{ backgroundColor: "#1976d2", color: "#fff" }}
-      disabled={
-        changePasswordMutation.isPending ||
-        !watch("currentPassword") ||
-        !watch("newPassword") ||
-        !watch("confirmPassword")
-      }
-    >
-      {changePasswordMutation.isPending
-        ? "Đang đổi mật khẩu..."
-        : "Đổi mật khẩu"}
-    </Button>
-  </Box>
-</Box>
-
+              <Stack spacing={2}>
+                {passwordFields.map((fieldName) => (
+                  <Controller
+                    key={fieldName}
+                    name={fieldName}
+                    control={passwordForm.control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        type="password"
+                        label={getPasswordFieldLabel(fieldName)}
+                        variant="outlined"
+                        error={!!passwordForm.formState.errors[fieldName]}
+                        helperText={
+                          passwordForm.formState.errors[
+                            fieldName
+                          ]?.message?.toString() || ""
+                        }
+                      />
+                    )}
+                  />
+                ))}
+              </Stack>
+              <Box mt={3} display="flex" justifyContent="flex-end">
+                <Button
+                  type="submit"
+                  variant="contained"
+                  color="primary"
+                  disabled={changePassword.isPending}
+                >
+                  {changePassword.isPending
+                    ? "Đang đổi mật khẩu..."
+                    : "Đổi mật khẩu"}
+                </Button>
+              </Box>
             </Box>
           </Grid>
         </Grid>

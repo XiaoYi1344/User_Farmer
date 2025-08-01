@@ -4,16 +4,16 @@ import { useState } from "react";
 import { Rating } from "@mui/material";
 import { Product } from "@/constant/type-res-api";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
 import { useCartStore } from "@/stores/cartStore";
 import { useToast } from "@/components/ui/use-toast";
 import Cookies from "js-cookie";
 
 type Props = {
   product: Product;
+  flashPriceParam?: string | string[];
 };
 
-export default function ProductDetail({ product }: Props) {
+export default function ProductDetail({ product, flashPriceParam }: Props) {
   const [qty, setQty] = useState(1);
   const [selectedImg, setSelectedImg] = useState<string>(
     product.imageUrl?.[0] || "/image/no-image.jpg"
@@ -22,10 +22,10 @@ export default function ProductDetail({ product }: Props) {
 
   const { addToCart } = useCartStore();
   const { toast } = useToast();
-  const searchParams = useSearchParams();
 
-  const flashPriceParam = searchParams?.get("flashPrice");
-  const flashPrice = flashPriceParam ? Number(flashPriceParam) : null;
+  const flashPrice = flashPriceParam
+    ? Number(Array.isArray(flashPriceParam) ? flashPriceParam[0] : flashPriceParam)
+    : null;
 
   const images = product.imageUrl?.length
     ? product.imageUrl
@@ -38,43 +38,37 @@ export default function ProductDetail({ product }: Props) {
     typeof product.quantity === "number" ? product.quantity : 0;
 
   const handleBuyNow = () => {
-  const userId = Cookies.get("user_id");
+    const userId = Cookies.get("user_id");
 
-  if (!userId) {
-    toast("❌ Vui lòng đăng nhập để mua hàng!");
-    return;
-  }
+    if (!userId) {
+      toast("❌ Vui lòng đăng nhập để mua hàng!");
+      return;
+    }
 
-  // if (!product.isInStock || availableQuantity < qty) {
-  //   toast("❌ Sản phẩm đã hết hàng hoặc không đủ số lượng!");
-  //   return;
-  // }
+    const finalPrice = flashPrice ?? product.price;
 
-  const finalPrice = flashPrice ?? product.price;
+    addToCart({
+      id: product.id.toString(),
+      name: product.name,
+      price: finalPrice,
+      image: product.imageUrl?.[0] || "/fallback.jpg",
+      quantity: qty,
+      userId,
+    });
 
-  addToCart({
-    id: product.id.toString(),
-    name: product.name,
-    price: finalPrice,
-    image: product.imageUrl?.[0] || "/fallback.jpg",
-    quantity: 1,
-    userId,
-  });
+    setIsAdding(true);
 
-  setIsAdding(true);
+    toast(
+      <div>
+        <strong>🛒 Đã thêm vào giỏ hàng!</strong>
+        <p>
+          {product.name} (x{qty}) đã được thêm.
+        </p>
+      </div>
+    );
 
-  toast(
-    <div>
-      <strong>🛒 Đã thêm vào giỏ hàng!</strong>
-      <p>
-        {product.name} (x{qty}) đã được thêm.
-      </p>
-    </div>
-  );
-
-  setTimeout(() => setIsAdding(false), 1500);
-};
-
+    setTimeout(() => setIsAdding(false), 1500);
+  };
 
   return (
     <div className="px-6 pb-10 pt-10 max-w-7xl mx-auto">

@@ -47,7 +47,7 @@ const SideBarDesktop = ({ categories, products, onNavigate }: Props) => {
     width: "22vw",
     maxWidth: "330px",
     minWidth: "230px",
-    height: { xs: "45vh", md: "60vh" },
+    height: { md: "30vh", lg: "60vh" },
     p: "24px 20px",
     overflowY: "auto",
     // backgroundColor: "#FAFAFA",

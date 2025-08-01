@@ -64,3 +64,30 @@ export const schemaOtp = yup.object({
     .required("Vui lòng nhập mã OTP")
     .matches(/^\d{4,6}$/, "Mã OTP không hợp lệ"),
 });
+
+export const schemaPasswordChange = yup.object({
+  oldPassword: yup.string().required("Nhập mật khẩu hiện tại"),
+  newPassword: yup
+    .string()
+    .min(6, "Tối thiểu 6 ký tự")
+    .required("Nhập mật khẩu mới"),
+  confirmPassword: yup
+    .string()
+    .oneOf([yup.ref("newPassword")], "Mật khẩu không khớp")
+    .required("Xác nhận mật khẩu mới"),
+});
+
+export const schemaUpdateProfile = yup.object({
+  userName: yup.string().required("Nhập tên người dùng"),
+  email: yup.string().email("Email không hợp lệ").required("Nhập email"),
+  phone: yup.string().required("Nhập số điện thoại"),
+  address: yup.string().required("Nhập địa chỉ"),
+  gender: yup
+    .mixed<"Male" | "Female" | "Other">()
+    .oneOf(["Male", "Female", "Other"], "Chọn giới tính")
+    .required("Chọn giới tính"),
+  dateOfBirth: yup.string().required("Nhập ngày sinh"),
+  nameCompany: yup.string().required("Nhập tên công ty"),
+  city: yup.string().required("Nhập thành phố"),
+  district: yup.string().required("Nhập quận/huyện"),
+});

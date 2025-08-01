@@ -1,13 +1,7 @@
-//axiossInstance.ts
-import axios, {
-  AxiosError,
-  InternalAxiosRequestConfig,
-  AxiosResponse,
-} from "axios";
+// axiosInstance.ts
+import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import Cookies from "js-cookie";
-
 import { getAccessToken, clearTokens } from "../utils/auth";
-
 import {
   LoginPayload,
   LoginResponse,
@@ -21,34 +15,41 @@ import {
   UpdateProfilePayload,
 } from "@/constant/type-res-api";
 
-// ========== AXIOS CONFIG ==========
+// ========== AXIOS INSTANCE ==========
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_BASE_URL || "http://192.168.1.73:3000",
+  baseURL: process.env.NEXT_PUBLIC_BASE_URL || "http://192.168.1.66:3000",
 });
 
-// ========== REQUEST INTERCEPTOR ==========
+// ========== UTILS ==========
+const isProtectedRoute = (url: string, method: string): boolean => {
+  const protectedPaths = [
+    "/api/user",
+    "/api/cart",
+    "/api/orders",
+    "/api/checkout",
+    "/api/log-out",
+    "/api/wishlist",
+    "/api/profile",
+    "/api/change-password",
+  ];
+  return (
+    protectedPaths.some((path) => url.startsWith(path)) ||
+    (url.startsWith("/api/product") && ["post", "put", "delete"].includes(method))
+  );
+};
+
+// ========== INTERCEPTORS ==========
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const url = config.url || "";
-    const method = config.method?.toLowerCase();
+    const method = config.method?.toLowerCase() || "";
 
-    const isProtected =
-      url.startsWith("/api/user") ||
-      url.startsWith("/api/cart") ||
-      url.startsWith("/api/orders") ||
-      url.startsWith("/api/checkout") ||
-      url.startsWith("/api/log-out") ||
-      url.startsWith("/api/wishlist") ||
-      (url.startsWith("/api/product") &&
-        ["post", "delete", "put"].includes(method || ""));
-    url.startsWith("/api/change-password");
-
-    if (isProtected) {
+    if (isProtectedRoute(url, method)) {
       const token = getAccessToken() || Cookies.get("access_token");
       if (token) {
         config.headers.set("Authorization", `Bearer ${token}`);
       } else {
-        console.warn("⚠️ Không có token – có thể lỗi 401");
+        console.warn("⚠️ Token không tồn tại – yêu cầu có thể bị từ chối");
       }
     }
 
@@ -57,93 +58,80 @@ api.interceptors.request.use(
   (error: AxiosError) => Promise.reject(error)
 );
 
-// ========== RESPONSE INTERCEPTOR ==========
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+
+    if (status === 401) {
       clearTokens();
       Cookies.remove("access_token");
       window.location.href = "/login";
+    } else if (status === 403) {
+      console.error("❌ Truy cập bị từ chối");
+    } else if (status === 500) {
+      console.error("❌ Lỗi máy chủ");
     }
+
     return Promise.reject(error);
   }
 );
 
-// ========== API SHORTCUTS ==========
-export const get = async <T>(url: string) =>
+// ========== HTTP SHORTCUTS ==========
+export const get = async <T>(url: string): Promise<T> =>
   (await api.get<Response<T>>(url)).data.data;
 
-export const post = async <T, P = void>(url: string, payload?: P) =>
+export const post = async <T, P = void>(url: string, payload?: P): Promise<T> =>
   (await api.post<Response<T>>(url, payload)).data.data;
 
-export const put = async <T, P = void>(url: string, payload?: P) =>
+export const put = async <T, P = void>(url: string, payload?: P): Promise<T> =>
   (await api.put<Response<T>>(url, payload)).data.data;
 
 // ========== AUTH ==========
-export const postLogin = async (
-  payload: LoginPayload
-): Promise<LoginResponse> => {
-  const res = await api.post<Response<LoginResponse>>("/api/login", payload);
-  return res.data.data;
-};
+export const postLogin = (payload: LoginPayload): Promise<LoginResponse> =>
+  post<LoginResponse, LoginPayload>("/api/login", payload);
 
-export const postRegister = async (
-  data: RegisterPayload
-): Promise<Response<null>> => {
-  return await api.post("/api/register", data);
-};
+export const postRegister = (payload: RegisterPayload): Promise<Response<null>> =>
+  api.post("/api/register", payload);
 
 export const postLogout = () => {
+  clearTokens();
   Cookies.remove("access_token");
   Cookies.remove("user_id");
   Cookies.remove("email");
   Cookies.remove("role");
 };
 
-export const postForgetPassword = async (data: ForgetPasswordPayload) =>
+// ========== PASSWORD ==========
+export const postForgetPassword = (data: ForgetPasswordPayload) =>
   post<null, ForgetPasswordPayload>("/api/forget-password", data);
 
-// ✅ Đổi mật khẩu qua OTP (quên mật khẩu) — KHÔNG cần token
-export const postConfirmPassword = async (data: ConfirmPasswordPayload) =>
+export const postConfirmPassword = (data: ConfirmPasswordPayload) =>
   post<null, ConfirmPasswordPayload>("/api/confirm-password", data);
 
-// ✅ Đổi mật khẩu khi đã đăng nhập — CẦN token (đã được thêm trong interceptor)
-export const postChangePassword = async (data: ChangePasswordPayload) =>
+export const postChangePassword = (data: ChangePasswordPayload) =>
   post<null, ChangePasswordPayload>("/api/change-password", data);
 
-// ========== USER ==========
-export const getUserById = async (id: string) =>
-  get<{
-    id: number;
-    name: string;
-    address: string;
-    email: string;
-    phone: string;
-  }>(`/api/user/${id}`);
+// ========== PROFILE ==========
+export const getUserById = (id: string) =>
+  get<{ id: number; name: string; address: string; email: string; phone: string }>(
+    `/api/user/${id}`
+  );
 
-export const putUpdateProfile = async (data: UpdateProfilePayload) =>
+export const putUpdateProfile = (data: UpdateProfilePayload) =>
   put<null, UpdateProfilePayload>("/api/profile", data);
 
 // ========== CATEGORY ==========
-export const fetchCategories = async (): Promise<Category[]> => {
-  const data = await get<Category[]>("/api/category");
-  return data;
-};
+export const fetchCategories = (): Promise<Category[]> =>
+  get<Category[]>("/api/category");
 
 // ========== PRODUCT ==========
-export const fetchProductsByCategoryId = async (
-  categoryId: string
-): Promise<Product[]> => {
+export const fetchProductsByCategoryId = async (categoryId: string): Promise<Product[]> => {
   interface RawProduct extends Omit<Product, "imageUrl"> {
     images?: { imageUrl: string }[];
   }
 
-  const res = await api.get<Response<RawProduct[]>>(
-    `/api/product/category/${categoryId}`
-  );
-  const rawProducts = res.data.data || [];
-
+  const rawProducts = await get<RawProduct[]>(`/api/product/category/${categoryId}`);
   return rawProducts.map((p) => ({
     ...p,
     imageUrl: p.images?.map((img) => img.imageUrl) || ["/image/no-image.jpg"],
@@ -152,11 +140,10 @@ export const fetchProductsByCategoryId = async (
 
 export const fetchAllProducts = async (): Promise<Product[]> => {
   const categories = await fetchCategories();
-  const productPromises = categories
-    .filter((c) => !!c.id)
-    .map((c) => fetchProductsByCategoryId(String(c.id)));
-  const allProducts = await Promise.all(productPromises);
-  return allProducts.flat();
+  const products = await Promise.all(
+    categories.map((c) => fetchProductsByCategoryId(String(c.id)))
+  );
+  return products.flat();
 };
 
 export const fetchAllProductIds = async (): Promise<{ id: string }[]> => {
@@ -165,23 +152,22 @@ export const fetchAllProductIds = async (): Promise<{ id: string }[]> => {
 };
 
 export const fetchProductById = async (id: string): Promise<Product> => {
-  const res = await api.get<
-    Response<Product & { images: { imageUrl: string }[] }>
-  >(`/api/product/${id}`);
+  const res = await api.get<Response<Product & { images: { imageUrl: string }[] }>>(
+    `/api/product/${id}`
+  );
 
-  const raw = res.data.data;
-
+  const product = res.data.data;
   return {
-    ...raw,
-    imageUrl: raw.images?.map((img) => img.imageUrl) || [],
+    ...product,
+    imageUrl: product.images?.map((img) => img.imageUrl) || ["/image/no-image.jpg"],
   };
 };
 
 // ========== WISHLIST ==========
-export const fetchWishlistByUserId = async (userId: string) => {
-  return get<Product[]>(`/api/product/user/${userId}`);
-};
+export const fetchWishlistByUserId = (userId: string): Promise<Product[]> =>
+  get<Product[]>(`/api/product/user/${userId}`);
 
+// ========== EXPORT DEFAULT ==========
 export default api;
 
 // Kết hợp FlashSale với Product

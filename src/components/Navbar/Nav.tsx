@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import Cookies from "js-cookie";
+
 import {
   TextField,
   InputAdornment,
@@ -53,9 +55,16 @@ const Nav = ({ openNav, searchTerm, onSearchChange }: Props) => {
 
   const { isLoggedIn, checkLogin, logout } = useAuthStore();
   const { cart } = useCartStore();
-  const totalItemsInCart = cart.reduce(
-    (total, item) => total + item.quantity,
-    0
+
+  const userId = Cookies.get("user_id");
+
+  const userCartItems = useMemo(() => {
+    return userId ? cart.filter((item) => item.userId === userId) : [];
+  }, [cart, userId]);
+
+  const totalItemsInCart = Math.min(
+    userCartItems.reduce((total, item) => total + item.quantity, 0),
+    100
   );
 
   useEffect(() => {
@@ -99,8 +108,8 @@ const Nav = ({ openNav, searchTerm, onSearchChange }: Props) => {
         label: "Logout",
         href: "#",
         onClick: async () => {
-          await logout(); // Gọi từ store
-          router.push("/login"); // Điều hướng
+          await logout();
+          router.push("/login");
         },
       },
     ],
@@ -159,7 +168,6 @@ const Nav = ({ openNav, searchTerm, onSearchChange }: Props) => {
               <Link href="/">FarmFresh</Link>
             </h1>
 
-            {/* Links */}
             <nav className="hidden lg:flex items-center gap-8">
               <ul className="flex gap-8">
                 {navLinks.map((link) => {
@@ -214,28 +222,33 @@ const Nav = ({ openNav, searchTerm, onSearchChange }: Props) => {
                 <FiHeart className="w-5 h-5 text-[#3b2f2f]" />
               </Button>
 
+              {/* Giỏ hàng - chỉ hiện khi đăng nhập và có sản phẩm */}
               <Button
                 variant="ghost"
                 size="icon"
                 className="relative"
                 onClick={() => router.push("/cart")}
               >
-                <Badge
-                  badgeContent={totalItemsInCart}
-                  color="warning"
-                  sx={{
-                    position: "absolute",
-                    top: "10px",
-                    right: "0px",
-                    "& .MuiBadge-badge": {
-                      fontSize: "0.6rem",
-                      height: 16,
-                      minWidth: 16,
-                    },
-                  }}
-                >
+                {userId && totalItemsInCart > 0 ? (
+                  <Badge
+                    badgeContent={totalItemsInCart}
+                    color="warning"
+                    sx={{
+                      position: "absolute",
+                      top: "10px",
+                      right: "0px",
+                      "& .MuiBadge-badge": {
+                        fontSize: "0.6rem",
+                        height: 16,
+                        minWidth: 16,
+                      },
+                    }}
+                  >
+                    <FiShoppingCart className="w-6 h-6 text-[#3b2f2f]" />
+                  </Badge>
+                ) : (
                   <FiShoppingCart className="w-6 h-6 text-[#3b2f2f]" />
-                </Badge>
+                )}
               </Button>
 
               {isLoggedIn && (
