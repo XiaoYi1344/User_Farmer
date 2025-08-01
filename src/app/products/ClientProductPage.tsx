@@ -5,9 +5,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Category } from "@/constant/type-res-api";
 
-const ProductListPage = dynamic(() => import("@/components/Home/Product/Product/ProductListPage"), {
+const ProductListPage = dynamic(() =>
+  import("@/components/Home/Product/Product/ProductListPage"), {
   ssr: false,
 });
+
 
 export default function ClientProductPage() {
   const [categories, setCategories] = useState<Category[]>([]);
